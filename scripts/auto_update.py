@@ -33,7 +33,17 @@ def log(msg: str) -> None:
         f.write(line + "\n")
 
 
-def run_once(days: int) -> None:
+def publish() -> None:
+    script = os.path.join(ROOT, "scripts", "publish_pages.py")
+    try:
+        import subprocess
+        subprocess.run([sys.executable, script, "--no-build"], cwd=ROOT, check=True)
+        log("сайт опубликован в ветку gh-pages")
+    except Exception as exc:  # noqa: BLE001
+        log(f"publish error: {exc}")
+
+
+def run_once(days: int, do_publish: bool = False) -> None:
     log(f"--- обновление: матчи за последние {days} дн. ---")
     try:
         cli.main(["sync", "--all", "--days", str(days)])
@@ -44,6 +54,8 @@ def run_once(days: int) -> None:
     try:
         cli.main(["build-site"])
         log("сайт пересобран: dist/")
+        if do_publish:
+            publish()
     except SystemExit as exc:
         log(f"build-site: {exc}")
     except Exception as exc:  # noqa: BLE001
@@ -55,12 +67,13 @@ def main() -> None:
     parser.add_argument("--interval", type=int, default=1800, help="секунд между обновлениями")
     parser.add_argument("--days", type=int, default=3, help="глубина проверки, дней")
     parser.add_argument("--once", action="store_true", help="один прогон и выход")
+    parser.add_argument("--publish", action="store_true", help="публиковать в GitHub Pages (gh-pages)")
     args = parser.parse_args()
 
     leagues = ", ".join(lg["slug"] for lg in leagues_mod.list_leagues())
     log(f"Автообновление запущено (лиги: {leagues}, интервал {args.interval} c, глубина {args.days} дн.)")
     while True:
-        run_once(args.days)
+        run_once(args.days, do_publish=args.publish)
         if args.once:
             return
         log(f"следующее обновление через {args.interval // 60} мин")

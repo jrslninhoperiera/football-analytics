@@ -1,8 +1,22 @@
 # ⚽ Football Analytics — статистика, вероятности и оценка твоего уровня
 
+
+**Живой сайт:** https://jrslninhoperiera.github.io/football-analytics/ — GitHub Pages, ветка gh-pages. Обновляется автоматически при публикации (python scripts/publish_pages.py).
+
 Личный инструмент для тебя и друзей: **подробная статистика** матчей + **немного вероятности** (ориентир) + **журнал ставок с оценкой твоего уровня анализа**. Поддерживает несколько лиг, автообновление из открытого API ESPN и готов к деплою.
 
 ---
+
+## Публикация на GitHub Pages
+
+Репозиторий: https://github.com/jrslninhoperiera/football-analytics (ветка main — код, ветка gh-pages — собранный сайт).
+
+`at
+python scripts\publish_pages.py              :: собрать сайт и опубликовать
+python scripts\auto_update.py --once --days 3 --publish   :: обновить данные и опубликовать
+`
+
+Токен берётся из файла .gh_token.tmp (gitignored) или переменной GH_TOKEN.
 
 ## Быстрый старт (2 минуты)
 
