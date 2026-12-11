@@ -23,3 +23,8 @@ data/raw/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# временные токены/конфиги
+.gh_token.tmp
+.gh-config/
+
