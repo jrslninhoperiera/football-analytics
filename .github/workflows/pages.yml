@@ -1,0 +1,63 @@
+# Автосборка и деплой сайта на GitHub Pages.
+# Включи Pages: Settings → Pages → Source = "GitHub Actions".
+name: build-and-deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"   # каждые 6 часов докачиваем матчи и пересобираем сайт
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Установить зависимости
+        run: pip install -r requirements.txt
+
+      - name: Докачать новые матчи
+        run: python -m app.cli sync --all --days 3
+        continue-on-error: true
+
+      - name: Собрать сайт
+        run: python -m app.cli build-site
+
+      - name: Закоммитить обновлённые данные
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add data bets.csv
+          git diff --cached --quiet || git commit -m "auto update $(date -u +%F_%H:%M)"
+          git push
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

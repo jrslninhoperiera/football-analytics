@@ -1,0 +1,13 @@
+[Unit]
+Description=Football Analytics web (сайт для друзей)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/football
+ExecStart=/opt/football/.venv/bin/python -m app.cli serve --host 127.0.0.1 --port 8765
+Restart=always
+RestartSec=5
+User=football
+
+[Install]
+WantedBy=multi-user.target

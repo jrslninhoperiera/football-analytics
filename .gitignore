@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Сгенерированные артефакты
+build/
+dist/
+logs/
+screenshots/
+tools/
+
+# Большие сырые данные сессии сбора
+data/raw/
+
+# Окружение и секреты
+.env
+*.local
+
+# Системное
+.DS_Store
+Thumbs.db
+desktop.ini

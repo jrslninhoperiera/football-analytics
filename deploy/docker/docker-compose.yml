@@ -1,0 +1,48 @@
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    ports:
+      - "8765:8765"
+    volumes:
+      - ../../data:/app/data
+      - ../../build:/app/build
+      - ../../dist:/app/dist
+      - ../../bets.csv:/app/bets.csv
+    restart: unless-stopped
+
+  # Автообновление: раз в 30 минут докачивает матчи и пересобирает сайт
+  updater:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    command: python scripts/auto_update.py --interval 1800 --days 3
+    volumes:
+      - ../../data:/app/data
+      - ../../build:/app/build
+      - ../../dist:/app/dist
+      - ../../bets.csv:/app/bets.csv
+      - ../../logs:/app/logs
+    restart: unless-stopped
+
+  # HTTPS + домен (опционально). Задай DOMAIN в .env
+  caddy:
+    profiles: ["https"]   # запускается только с --profile https
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      - DOMAIN=${DOMAIN:-localhost}
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

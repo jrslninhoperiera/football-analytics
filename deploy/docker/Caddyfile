@@ -1,0 +1,6 @@
+# Caddy: автоматический HTTPS.
+# Задай DOMAIN в deploy/docker/.env (например DOMAIN=football.example.com),
+# A-запись домена должна указывать на IP сервера.
+{$DOMAIN:localhost} {
+	reverse_proxy web:8765
+}

@@ -1,0 +1,6 @@
+id,created_at,match_date,home_team,away_team,market,selection,odds,stake,prob,model_prob,model_fair,note,status,settled_at,profit
+1,2026-12-11T18:24:44,2026-12-09,Arsenal,Real Madrid,1X2,A,2.1,500.0,0.45,0.2573,3.89,тест,won,2026-12-11T18:24:44,550.0
+2,2026-12-11T18:24:48,2026-11-04,Slavia Prague,Arsenal,1X2,A,1.55,1000.0,0.62,0.7175,1.39,,won,2026-12-11T18:24:48,550.0
+3,2026-12-11T18:24:51,2026-10-13,Arsenal,Lille,OU25,over,1.8,700.0,0.58,0.5452,1.83,,won,2026-12-11T18:24:51,560.0
+4,2026-12-11T18:24:55,2025-05-01,Barcelona,Inter,BTTS,yes,1.65,400.0,0.6,0.6518,1.53,,pending,,
+5,2026-12-11T18:33:28,2026-11-24,Arsenal,Borussia Dortmund,1X2,H,1.7,300.0,0.6,0.6348,1.58,,lost,2026-12-11T18:33:28,-300.0

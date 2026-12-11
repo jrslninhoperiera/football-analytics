@@ -1,0 +1,8 @@
+[Unit]
+Description=Football Analytics: одна синхронизация данных и пересборка сайта
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/football
+ExecStart=/opt/football/.venv/bin/python scripts/auto_update.py --once --days 3
+User=football

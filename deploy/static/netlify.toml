@@ -1,0 +1,16 @@
+# Netlify: статическая страница из dist/
+# Внимание: сборка требует Python с numpy/pandas. Надёжнее собрать локально:
+#   python -m app.cli build-site
+# и загрузить папку dist/ через https://app.netlify.com/drop
+[build]
+  publish = "dist"
+  command = "python -m app.cli build-site"
+
+[build.environment]
+  PYTHON_VERSION = "3.12"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"

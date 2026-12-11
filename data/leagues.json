@@ -1,0 +1,53 @@
+{
+  "default": "ucl",
+  "leagues": [
+    {
+      "slug": "ucl",
+      "name": "Лига чемпионов",
+      "short": "ЛЧ",
+      "espn": "uefa.champions",
+      "stage": "league",
+      "csv": "data/leagues/ucl/matches.csv"
+    },
+    {
+      "slug": "epl",
+      "name": "Английская Премьер-лига",
+      "short": "АПЛ",
+      "espn": "eng.1",
+      "stage": "league",
+      "csv": "data/leagues/epl/matches.csv"
+    },
+    {
+      "slug": "laliga",
+      "name": "Ла Лига",
+      "short": "Ла Лига",
+      "espn": "esp.1",
+      "stage": "league",
+      "csv": "data/leagues/laliga/matches.csv"
+    },
+    {
+      "slug": "seriea",
+      "name": "Серия А",
+      "short": "Серия А",
+      "espn": "ita.1",
+      "stage": "league",
+      "csv": "data/leagues/seriea/matches.csv"
+    },
+    {
+      "slug": "bundesliga",
+      "name": "Бундеслига",
+      "short": "Бундеслига",
+      "espn": "ger.1",
+      "stage": "league",
+      "csv": "data/leagues/bundesliga/matches.csv"
+    },
+    {
+      "slug": "ligue1",
+      "name": "Лига 1",
+      "short": "Лига 1",
+      "espn": "fra.1",
+      "stage": "league",
+      "csv": "data/leagues/ligue1/matches.csv"
+    }
+  ]
+}

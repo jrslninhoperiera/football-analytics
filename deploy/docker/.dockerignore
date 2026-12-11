@@ -1,0 +1,14 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+logs
+screenshots
+build
+dist
+*.csv
+!data/leagues/**/*.csv
+!bets.csv
+!requirements.txt
+node_modules
+.tmp
