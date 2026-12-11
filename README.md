@@ -1,4 +1,4 @@
-# ⚽ Football Analytics — статистика, вероятности и оценка твоего уровня
+# FAnalytics — статистика, вероятности и оценка твоего уровня
 
 
 **Живой сайт:** https://jrslninhoperiera.github.io/football-analytics/ — GitHub Pages, ветка gh-pages. Обновляется автоматически при публикации (python scripts/publish_pages.py).
