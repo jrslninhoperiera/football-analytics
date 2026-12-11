@@ -75,7 +75,9 @@ def main() -> None:
         print(f"[dry-run] репозиторий: {args.repo}, ветка: gh-pages, файлы: {sorted(os.listdir(DIST))}")
         return
 
-    tmp = tempfile.mkdtemp(prefix="gh-pages-")
+    tmp = os.path.join(ROOT, "build", "publish_tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp, exist_ok=True)
     try:
         for name in os.listdir(DIST):
             src = os.path.join(DIST, name)

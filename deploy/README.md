@@ -1,5 +1,10 @@
 # Деплой и обновление: как сделать ссылку для друзей
 
+> **Проект уже задеплоен:** https://jrslninhoperiera.github.io/football-analytics/
+> (GitHub Pages, ветка gh-pages; репозиторий https://github.com/jrslninhoperiera/football-analytics).
+> Обновление сайта: python scripts/publish_pages.py — собирает dist/ и пушит в gh-pages.
+
+
 Здесь несколько вариантов — от «показать друзьям за 5 минут» до «постоянный сайт 24/7 с автообновлением».
 Выбери свой уровень. Подробные шаги — в каждом разделе.
 
