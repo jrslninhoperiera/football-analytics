@@ -1,0 +1,58 @@
+name: auto-update
+
+# Каждые 3 часа: докачиваем новые матчи, пересобираем сайт и публикуем в gh-pages.
+# GitHub Pages настроен на деплой из ветки gh-pages, поэтому отдельный pages-workflow не нужен.
+on:
+  schedule:
+    - cron: "0 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sync matches from ESPN
+        run: python -m app.cli sync --all --days 3
+        continue-on-error: true
+
+      - name: Build site
+        run: python -m app.cli build-site
+
+      - name: Commit updated data back to main
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add data bets.csv
+          git diff --cached --quiet || git commit -m "chore: auto-update data $(date -u +%F_%H:%M)"
+          git push
+
+      - name: Deploy to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          touch .nojekyll
+          git init -b gh-pages
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "deploy: $(date -u +%F_%H:%M)"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
