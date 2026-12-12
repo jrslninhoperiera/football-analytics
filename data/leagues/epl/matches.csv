@@ -139,3 +139,6 @@ season,date,stage,home_team,away_team,score_home,score_away,ht_score_home,ht_sco
 2026/27,2026-12-02,league,Brentford,Arsenal,1,1,0,1,Gtech Community Stadium,50.0,50.0,13,17,4,6,3,3,8,11,1,2,0,0,,
 2026/27,2026-12-02,league,Newcastle United,Manchester United,2,1,1,0,St. James' Park,40.1,59.9,12,13,5,3,4,3,15,11,3,3,0,0,,
 2026/27,2026-12-03,league,Tottenham Hotspur,Fulham,1,1,0,1,Tottenham Hotspur Stadium,56.6,43.4,12,9,1,4,5,1,15,8,1,2,0,0,,
+2026/27,2026-12-12,league,Fulham,Brentford,0,2,0,2,Craven Cottage,52.5,47.5,23,13,7,4,8,2,12,9,3,1,0,0,,
+2026/27,2026-12-12,league,Ipswich Town,Newcastle United,0,3,0,3,Portman Road,49.0,51.0,13,12,2,3,5,4,12,11,4,2,0,0,,
+2026/27,2026-12-12,league,Liverpool,Leeds United,0,0,0,0,Anfield,51.4,48.6,18,12,7,1,9,3,17,8,2,1,0,0,,

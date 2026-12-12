@@ -1,2 +1,6 @@
 season,date,stage,home_team,away_team,score_home,score_away,ht_score_home,ht_score_away,venue,possession_home,possession_away,shots_home,shots_away,shots_on_target_home,shots_on_target_away,corners_home,corners_away,fouls_home,fouls_away,yellow_cards_home,yellow_cards_away,red_cards_home,red_cards_away,xg_home,xg_away
 2026/27,2026-12-11,league,Hamburg SV,Schalke 04,1,3,0,3,Volksparkstadion,64.8,35.2,15,8,7,3,7,1,10,21,3,2,0,0,,
+2026/27,2026-12-12,league,Borussia Dortmund,FC Augsburg,4,2,4,0,Signal Iduna Park,54.0,46.0,11,18,7,6,10,8,12,9,2,2,0,0,,
+2026/27,2026-12-12,league,FC Cologne,RB Leipzig,4,1,3,1,RheinEnergieStadion,32.8,67.2,16,30,9,8,4,13,7,12,2,1,0,0,,
+2026/27,2026-12-12,league,SC Paderborn 07,SV Elversberg,1,4,0,2,Home Deluxe Arena,60.2,39.8,15,19,4,9,2,8,14,6,2,2,0,0,,
+2026/27,2026-12-12,league,Stuttgart,1. FC Union Berlin,2,1,1,0,MHPArena,65.7,34.3,27,7,9,1,9,3,6,10,1,3,0,1,,
