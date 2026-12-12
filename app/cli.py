@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import sys
 
@@ -28,6 +29,7 @@ from . import report as report_mod
 from . import stats as stats_mod
 from . import sync as sync_mod
 
+log = logging.getLogger(__name__)
 MIN_MATCHES_FOR_CV = 300
 
 
@@ -93,7 +95,8 @@ def _leagues_with_data() -> list[dict]:
                 df = data_mod.load_league(lg["slug"])
                 if len(df) > 0:
                     out.append(lg)
-            except Exception:
+            except Exception as exc:
+                log.warning("Не удалось загрузить матчи лиги %s: %s", lg["slug"], exc)
                 continue
     return out
 
@@ -133,6 +136,7 @@ def cmd_build_site(args) -> None:
             built.append((slug, len(df), path))
             _out(f"  ✓ {lg['name']}: {len(df)} матчей → {path}")
         except Exception as exc:  # noqa: BLE001
+            log.exception("Ошибка сборки лиги %s", slug)
             _out(f"  ✗ {lg.get('name', slug)}: {exc}")
     if any(slug == default for slug, _, _ in built):
         import shutil
@@ -161,6 +165,7 @@ def cmd_sync(args) -> None:
                                                path=leagues_mod.dashboard_path(lg["slug"]),
                                                league=lg, leagues=_leagues_with_data())
                 except Exception as exc:  # noqa: BLE001
+                    log.exception("Ошибка пересборки лиги %s после sync", lg["slug"])
                     _out(f"  ✗ {lg['slug']}: {exc}")
         _out(f"Новых матчей: {added_total}")
 
@@ -455,7 +460,8 @@ def _settle_all() -> int:
         if os.path.exists(path):
             try:
                 matches[lg["slug"]] = data_mod.load_league(lg["slug"])
-            except Exception:
+            except Exception as exc:
+                log.warning("Не удалось загрузить матчи лиги %s для расчёта ставок: %s", lg["slug"], exc)
                 continue
     return bets_mod.settle_pending(matches)
 
@@ -550,13 +556,14 @@ def cmd_dedupe(args) -> None:
         try:
             total += sync_mod.dedupe_csv(slug, verbose=True)
         except Exception as exc:  # noqa: BLE001
+            log.exception("Ошибка дедупликации лиги %s", slug)
             _out(f"[{slug}] ошибка: {exc}")
     _out(f"Итого удалено дублей: {total}")
 
 
 def cmd_serve(args) -> None:
     from . import server as server_mod
-    server_mod.serve(host=args.host, port=args.port)
+    server_mod.serve(host=args.host, port=args.port, token=args.token)
 
 
 def cmd_leagues(args) -> None:
@@ -564,7 +571,8 @@ def cmd_leagues(args) -> None:
     for lg in leagues_mod.list_leagues():
         try:
             n = len(data_mod.load_league(lg["slug"]))
-        except Exception:
+        except Exception as exc:
+            log.warning("Не удалось прочитать матчи лиги %s: %s", lg["slug"], exc)
             n = 0
         has_model = "да" if os.path.exists(leagues_mod.model_path(lg["slug"])) else "—"
         _out(f"  {lg['slug']:<12} {lg['name']:<30} {n:>7}  {has_model}")
@@ -702,8 +710,10 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("serve", help="локальный сервер (все лиги, форма ставок)")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--token", default=None, help="токен для POST /api/bet (или env BET_TOKEN)")
     p.set_defaults(func=cmd_serve)
 
+    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(name)s: %(message)s")
     args = parser.parse_args(argv)
     args.func(args)
 

@@ -484,18 +484,35 @@ function renderBets(){
   }
   $('#bets-body').innerHTML = html;
 }
+function getBetToken(){
+  try { return (typeof localStorage !== 'undefined' && localStorage.getItem('bet_token')) || ''; }
+  catch(_){ return ''; }
+}
+function saveBetToken(val){
+  try {
+    if(typeof localStorage === 'undefined') return;
+    if(val) localStorage.setItem('bet_token', val); else localStorage.removeItem('bet_token');
+  } catch(_){}
+}
 function submitBet(e){
   e.preventDefault();
+  const tokenEl = $('#b-token');
+  const token = tokenEl ? tokenEl.value.trim() : getBetToken();
+  saveBetToken(token);
   const payload = {
+    league: (D.meta.league && D.meta.league.slug) || undefined,
     date: $('#b-date').value, home: $('#b-home').value, away: $('#b-away').value,
     market: $('#b-market').value, selection: $('#b-selection').value,
     odds: parseFloat($('#b-odds').value), stake: parseFloat($('#b-stake').value),
     prob: $('#b-prob').value ? parseFloat($('#b-prob').value)/100 : null,
     note: $('#b-note').value
   };
-  fetch('/api/bet', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)})
-    .then(r=>r.json()).then(j=>{
+  const headers = {'Content-Type':'application/json'};
+  if(token) headers['X-Auth-Token'] = token;
+  fetch('/api/bet', {method:'POST', headers, body: JSON.stringify(payload)})
+    .then(r=>r.json().then(j=>({status:r.status, j}))).then(({status, j})=>{
       if(j.ok){ $('#b-msg').innerHTML = `<span class="pill g">Ставка добавлена</span> ${esc(j.message||'')}`; setTimeout(()=>location.reload(), 800); }
+      else if(status===401){ $('#b-msg').innerHTML = `<span class="pill y">Нужен токен</span> Введи токен доступа в поле «Токен» (задаётся через --token или BET_TOKEN на сервере).`; }
       else { $('#b-msg').innerHTML = `<span class="pill r">Ошибка</span> ${esc(j.error||'')}`; }
     }).catch(err=>{ $('#b-msg').innerHTML = `<span class="pill r">Сервер недоступен</span> Запусти: python -m app.cli serve`; });
 }
@@ -523,6 +540,11 @@ function init(){
   fillFilters(); fillTeamSelects(); initModal();
   renderOverview(); renderMatches(); renderTeamProfile(); updatePredict(); renderBets(); renderMethod();
   $('#foot-date').textContent = D.meta.created_at;
+  const tokEl = $('#b-token');
+  if(tokEl){
+    tokEl.value = getBetToken();
+    tokEl.addEventListener('change', ()=>saveBetToken(tokEl.value.trim()));
+  }
   $('#bet-form').addEventListener('submit', submitBet);
 }
 document.addEventListener('DOMContentLoaded', init);
@@ -631,6 +653,7 @@ HTML = r"""<!DOCTYPE html>
       <input id="b-stake" type="number" step="1" placeholder="Сумма" required style="width:100px">
       <input id="b-prob" type="number" step="1" min="0" max="100" placeholder="Твоя p, %" style="width:110px">
       <input id="b-note" placeholder="Заметка" style="min-width:160px">
+      <input id="b-token" type="password" placeholder="Токен (если задан)" autocomplete="off" style="width:150px">
       <button class="btn" type="submit">Добавить</button>
       <span id="b-msg"></span>
     </form>

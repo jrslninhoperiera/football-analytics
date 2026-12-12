@@ -10,6 +10,7 @@ ESPN soccer API:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 import urllib.error
@@ -20,6 +21,8 @@ import pandas as pd
 
 from . import data as data_mod
 from . import leagues as leagues_mod
+
+log = logging.getLogger(__name__)
 
 ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) UCLAnalytics/1.0"
@@ -60,7 +63,8 @@ def fetch_summary(espn_slug: str, event_id: str) -> dict:
     url = f"{ESPN_BASE}/{espn_slug}/summary?event={event_id}"
     try:
         return _get_json(url)
-    except Exception:
+    except Exception as exc:
+        log.warning("Не удалось загрузить summary ESPN (%s/%s): %s", espn_slug, event_id, exc)
         return {}
 
 
@@ -193,7 +197,10 @@ def sync_league(slug: str, days: int = 7, with_stats: bool = True, dry_run: bool
 
     try:
         existing = pd.read_csv(path)
-    except Exception:
+    except (FileNotFoundError, pd.errors.EmptyDataError):
+        existing = pd.DataFrame(columns=leagues_mod.MATCH_COLUMNS)
+    except Exception as exc:
+        log.warning("Ошибка чтения %s (%s) — начинаю с пустой таблицы", path, exc)
         existing = pd.DataFrame(columns=leagues_mod.MATCH_COLUMNS)
     known_teams: list[str] = []
     existing_keys = set()
@@ -274,6 +281,7 @@ def sync_all(days: int = 7, with_stats: bool = True, dry_run: bool = False) -> l
         try:
             results.append(sync_league(lg["slug"], days=days, with_stats=with_stats, dry_run=dry_run))
         except Exception as exc:  # noqa: BLE001
+            log.exception("Ошибка синхронизации лиги %s", lg["slug"])
             print(f"[{lg['slug']}] ошибка: {exc}")
             results.append({"league": lg["slug"], "error": str(exc)})
     return results

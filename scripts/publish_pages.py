@@ -8,10 +8,9 @@
     python scripts/publish_pages.py --no-build      # только запушить уже собранное
     python scripts/publish_pages.py --dry-run       # показать, что будет сделано
 
-Токен берётся из:
-    1) переменной окружения GH_TOKEN (или GITHUB_TOKEN);
-    2) файла .gh_token.tmp в корне проекта (gitignored).
-Репозиторий по умолчанию: jrslninhoperiera/football-analytics (можно переопределить --repo).
+Токен берётся ТОЛЬКО из переменной окружения GH_TOKEN (или GITHUB_TOKEN).
+Путь к git можно переопределить через переменную окружения GIT_BIN.
+Репозиторий по умолчанию: jrslninhoperiera/football-analytics (--repo).
 """
 from __future__ import annotations
 
@@ -20,33 +19,38 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, "dist")
-TOKEN_FILES = [os.path.join(ROOT, ".gh_token.tmp"), os.path.join(ROOT, ".gh_token")]
 
 
 def find_git() -> str | None:
-    local = os.path.join(ROOT, "tools", "git", "cmd", "git.exe")
-    if os.path.exists(local):
-        return local
+    env_git = os.environ.get("GIT_BIN")
+    if env_git and os.path.exists(env_git):
+        return env_git
     return shutil.which("git")
 
 
 def find_token() -> str | None:
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-    if token:
-        return token.strip()
-    for path in TOKEN_FILES:
-        if os.path.exists(path):
-            with open(path, "r", encoding="utf-8") as f:
-                return f.read().strip()
-    return None
+    return token.strip() if token and token.strip() else None
 
 
-def run(cmd: list[str], cwd: str, env: dict | None = None) -> None:
+def _git_auth_env(token: str) -> dict[str, str]:
+    """Передаёт токен в git через credential helper в env — без URL, .git/config и argv."""
+    env = os.environ.copy()
+    env["GH_TOKEN"] = token
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GIT_CONFIG_COUNT"] = "2"
+    env["GIT_CONFIG_KEY_0"] = "credential.helper"
+    env["GIT_CONFIG_VALUE_0"] = ""
+    env["GIT_CONFIG_KEY_1"] = "credential.helper"
+    env["GIT_CONFIG_VALUE_1"] = '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+    return env
+
+
+def run(cmd: list[str], cwd: str, env: dict[str, str] | None = None) -> None:
     subprocess.run(cmd, cwd=cwd, check=True, env=env)
 
 
@@ -59,11 +63,13 @@ def main() -> None:
 
     git = find_git()
     if not git:
-        sys.exit("git не найден. Установи Git или положи портативный в tools/git.")
+        sys.exit("git не найден. Установи Git (https://git-scm.com) или задай переменную GIT_BIN.")
     token = find_token()
-    if not token:
-        sys.exit("Не найден GH_TOKEN (env) и файл .gh_token.tmp.\n"
-                 "Создай токен: https://github.com/settings/tokens (scope repo) и положи в .gh_token.tmp")
+    if not token and not args.dry_run:
+        sys.exit(
+            "Не задана переменная окружения GH_TOKEN (или GITHUB_TOKEN).\n"
+            "См. SECURITY.md: как выпустить токен и задать GH_TOKEN."
+        )
 
     if not args.no_build:
         print("Собираю сайт...")
@@ -78,6 +84,7 @@ def main() -> None:
     tmp = os.path.join(ROOT, "build", "publish_tmp")
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp, exist_ok=True)
+    remote_url = f"https://github.com/{args.repo}.git"
     try:
         for name in os.listdir(DIST):
             src = os.path.join(DIST, name)
@@ -95,9 +102,8 @@ def main() -> None:
         run([git, "add", "-A"], cwd=tmp)
         stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
         run([git, "commit", "-m", f"deploy: {stamp}"], cwd=tmp)
-        run([git, "remote", "add", "origin",
-             f"https://x-access-token:{token}@github.com/{args.repo}.git"], cwd=tmp)
-        run([git, "push", "-f", "origin", "gh-pages"], cwd=tmp)
+        run([git, "remote", "add", "origin", remote_url], cwd=tmp)
+        run([git, "push", "-f", "origin", "gh-pages"], cwd=tmp, env=_git_auth_env(token))
         print(f"Опубликовано в ветку gh-pages: https://github.com/{args.repo}")
         print(f"Сайт: https://{args.repo.split('/')[0]}.github.io/{args.repo.split('/')[1]}/")
     finally:

@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+import logging
+import math
 import os
 from datetime import datetime
 
@@ -16,6 +18,8 @@ import pandas as pd
 
 from . import data as data_mod
 from . import model as model_mod
+
+log = logging.getLogger(__name__)
 
 BET_COLS = [
     "id", "league", "created_at", "match_date", "home_team", "away_team",
@@ -138,12 +142,28 @@ def match_outcome(row, market: str, selection: str) -> bool | None:
     return None
 
 
+def json_safe(rec: dict) -> dict:
+    """Приводит запись ставки к JSON-совместимому виду (NaN/numpy → None/int/float)."""
+    out = {}
+    for k, v in rec.items():
+        if isinstance(v, (np.integer,)):
+            out[k] = int(v)
+        elif isinstance(v, (np.floating, float)):
+            fv = float(v)
+            out[k] = None if math.isnan(fv) else fv
+        else:
+            out[k] = v
+    return out
+
+
 def selection_probability(model: dict, elo_ratings: dict, home: str, away: str,
                           market: str, selection: str, neutral: bool = False,
                           elo_weight: float | None = None) -> float | None:
     try:
         P = model_mod.blended_matrix(model, elo_ratings, home, away, neutral, elo_weight)
-    except Exception:
+    except Exception as exc:
+        log.warning("Не удалось вычислить вероятность модели для %s — %s (%s/%s): %s",
+                    home, away, market, selection, exc)
         return None
     n = P.shape[0]
     idx = np.arange(n)
