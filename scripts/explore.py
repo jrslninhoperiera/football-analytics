@@ -1,4 +1,5 @@
-import pandas as pd, numpy as np
+import pandas as pd
+
 df = pd.read_csv(r'ucl_matches_2019_2026.csv')
 print(df.shape)
 print('season counts:'); print(df.season.value_counts().sort_index())

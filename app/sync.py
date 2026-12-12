@@ -19,7 +19,6 @@ from datetime import date, datetime, timedelta
 
 import pandas as pd
 
-from . import data as data_mod
 from . import leagues as leagues_mod
 
 log = logging.getLogger(__name__)

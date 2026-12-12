@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, '.')
 
-from app import data, leagues, model, report
+from app import data, leagues, model
 
 SLUG = "ucl"
 df = data.load_league(SLUG)

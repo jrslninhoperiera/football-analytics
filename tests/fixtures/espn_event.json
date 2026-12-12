@@ -1,0 +1,89 @@
+{
+  "event": {
+    "id": "998877",
+    "date": "2026-11-24T20:00Z",
+    "status": {
+      "type": {
+        "completed": true
+      }
+    },
+    "competitions": [
+      {
+        "competitors": [
+          {
+            "homeAway": "home",
+            "score": "2",
+            "team": {
+              "displayName": "Bayern München"
+            }
+          },
+          {
+            "homeAway": "away",
+            "score": "1",
+            "team": {
+              "displayName": "Paris Saint-Germain"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "summary": {
+    "header": {
+      "competitions": [
+        {
+          "neutralSite": false,
+          "competitors": [
+            {
+              "homeAway": "home",
+              "linescores": [
+                {"displayValue": "1"},
+                {"displayValue": "1"}
+              ]
+            },
+            {
+              "homeAway": "away",
+              "linescores": [
+                {"displayValue": "0"},
+                {"displayValue": "1"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "gameInfo": {
+      "venue": {
+        "fullName": "Allianz Arena"
+      }
+    },
+    "boxscore": {
+      "teams": [
+        {
+          "homeAway": "home",
+          "statistics": [
+            {"name": "possessionPct", "displayValue": "54.5"},
+            {"name": "totalShots", "displayValue": "14"},
+            {"name": "shotsOnTarget", "displayValue": "6"},
+            {"name": "wonCorners", "displayValue": "5"},
+            {"name": "foulsCommitted", "displayValue": "10"},
+            {"name": "yellowCards", "displayValue": "2"},
+            {"name": "redCards", "displayValue": "0"}
+          ]
+        },
+        {
+          "homeAway": "away",
+          "statistics": [
+            {"name": "possessionPct", "displayValue": "45.5"},
+            {"name": "totalShots", "displayValue": "9"},
+            {"name": "shotsOnTarget", "displayValue": "3"},
+            {"name": "wonCorners", "displayValue": "4"},
+            {"name": "foulsCommitted", "displayValue": "12"},
+            {"name": "yellowCards", "displayValue": "3"},
+            {"name": "redCards", "displayValue": "0"}
+          ]
+        }
+      ]
+    }
+  }
+}

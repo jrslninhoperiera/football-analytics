@@ -102,7 +102,6 @@ def fit(df: pd.DataFrame, team_list: list[str], xi: float = 0.002,
     att += rng.normal(0, 1e-3, n_teams)
     dfn += rng.normal(0, 1e-3, n_teams)
 
-    ll_prev = -np.inf
     for it in range(1, iters + 1):
         lam_h = np.exp(np.clip(mu + gamma * home_adv_flag + att[hi] + dfn[ai], -10, 10))
         lam_a = np.exp(np.clip(mu + att[ai] + dfn[hi], -10, 10))
@@ -146,7 +145,6 @@ def fit(df: pd.DataFrame, team_list: list[str], xi: float = 0.002,
             ll = _weighted_ll(gh, ga, lam_h, lam_a, w, 0.0) - reg * (
                 np.sum(att ** 2) + np.sum(dfn ** 2)) / 2
             print(f"  iter {it:5d}  mu={mu:.4f} gamma={gamma:.4f} ll={ll:.2f}")
-            ll_prev = ll
 
     # финальные ожидаемые голы и rho
     lam_h = np.exp(np.clip(mu + gamma * home_adv_flag + att[hi] + dfn[ai], -10, 10))

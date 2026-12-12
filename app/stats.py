@@ -6,7 +6,7 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
-from .data import STAGE_LABELS_RU, STAGE_SHORT_RU
+from .data import STAGE_SHORT_RU
 
 STAT_KEYS = ["possession", "shots", "sot", "corners", "fouls", "cards"]
 

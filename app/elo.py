@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-import numpy as np
 import pandas as pd
 
 HOME_ADV_ELO = 45.0          # домашнее преимущество в очках Elo

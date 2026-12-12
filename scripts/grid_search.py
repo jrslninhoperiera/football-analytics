@@ -1,4 +1,6 @@
-import sys, time
+import sys
+import time
+
 sys.path.insert(0, '.')
 from app import data, model
 

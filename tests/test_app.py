@@ -163,8 +163,10 @@ json.dumps(payload, ensure_ascii=False, allow_nan=False)
 check(True, "payload сериализуется в JSON без NaN")
 
 print("== лиги ==")
-from app import leagues  # noqa: E402
-from app import sync  # noqa: E402
+from app import (
+    leagues,  # noqa: E402
+    sync,  # noqa: E402
+)
 
 reg = leagues.load_registry()
 check(len(reg["leagues"]) >= 6, "в реестре минимум 6 лиг")

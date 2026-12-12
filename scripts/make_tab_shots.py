@@ -1,5 +1,4 @@
 ﻿"""Создаёт копии дашборда, открывающиеся сразу на нужной вкладке (для скриншотов)."""
-import re
 
 html = open("dist/ucl.html", encoding="utf-8").read()
 for tab in ["teams", "predict", "bets", "method", "matches"]:

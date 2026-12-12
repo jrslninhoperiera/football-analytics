@@ -1,6 +1,8 @@
-import sys, time
+import sys
+import time
+
 sys.path.insert(0, '.')
-from app import data, dc, model, elo
+from app import data, model
 
 t0 = time.time()
 df = data.load_matches()
