@@ -21,6 +21,9 @@ BUILD_DIR = os.path.join(ROOT, "build")
 DIST_DIR = os.path.join(ROOT, "dist")
 BETS_CSV = os.path.join(ROOT, "bets.csv")
 
+# Минимум матчей, чтобы строить страницу лиги (иначе рейтинги бессмысленны)
+MIN_MATCHES_FOR_PAGE = 20
+
 MATCH_COLUMNS = [
     "season", "date", "stage", "home_team", "away_team", "score_home", "score_away",
     "ht_score_home", "ht_score_away", "venue",

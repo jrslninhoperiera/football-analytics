@@ -1,6 +1,6 @@
 # FAnalytics — статистика, вероятности и оценка твоего уровня
 
-**Живой сайт:** https://jrslninhoperiera.github.io/football-analytics/ — GitHub Pages, ветка `gh-pages`. Обновляется при публикации (`python scripts/publish_pages.py`).
+**Живой сайт:** https://jrslninhoperiera.github.io/football-analytics/ — GitHub Pages, ветка `gh-pages`. Данные обновляются автоматически каждые 3 часа (`.github/workflows/auto-update.yml`: sync → build-site → публикация). Вручную: `python scripts/publish_pages.py`.
 
 Личный инструмент для тебя и друзей: **подробная статистика** матчей + **немного вероятности** (ориентир) + **журнал ставок с оценкой твоего уровня анализа**. Поддерживает несколько лиг, автообновление из открытого API ESPN и готов к деплою.
 

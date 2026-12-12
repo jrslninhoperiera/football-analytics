@@ -118,20 +118,47 @@ def cmd_build(args) -> None:
     _out(f"Сохранено: {leagues_mod.model_path(slug)}")
 
 
+def _drop_league_artifacts(slug: str) -> None:
+    """Удаляет модель и страницу лиги (например, если матчей стало слишком мало)."""
+    import shutil
+    model_dir = os.path.dirname(leagues_mod.model_path(slug))
+    if os.path.isdir(model_dir):
+        shutil.rmtree(model_dir, ignore_errors=True)
+    page = leagues_mod.dashboard_path(slug)
+    if os.path.exists(page):
+        os.remove(page)
+
+
 def cmd_build_site(args) -> None:
     leagues = _leagues_with_data()
     if not leagues:
         raise SystemExit("Нет ни одной лиги с данными. Сначала: sync / match add.")
     os.makedirs(leagues_mod.DIST_DIR, exist_ok=True)
     default = leagues_mod.default_slug()
-    built = []
+    threshold = leagues_mod.MIN_MATCHES_FOR_PAGE
+
+    prepared = []
     for lg in leagues:
+        df = _load_matches(lg["slug"])
+        if len(df) < threshold:
+            _out(f"  … {lg['name']}: {len(df)} матчей — мало для страницы "
+                 f"(нужно ≥ {threshold}), пропускаю")
+            if lg["slug"] != default:
+                _drop_league_artifacts(lg["slug"])
+            continue
+        prepared.append((lg, df))
+
+    if not prepared:
+        raise SystemExit(f"Нет лиг с достаточным числом матчей (≥ {threshold}).")
+
+    pages = [lg for lg, _ in prepared]
+    built = []
+    for lg, df in prepared:
         slug = lg["slug"]
         try:
             model, elo, _cv = _rebuild_league(slug, do_cv=False)
-            df = _load_matches(slug)
             path = report_mod.build_dashboard(df, model, elo["ratings"], path=leagues_mod.dashboard_path(slug),
-                                              league=lg, leagues=leagues)
+                                              league=lg, leagues=pages)
             built.append((slug, len(df), path))
             _out(f"  ✓ {lg['name']}: {len(df)} матчей → {path}")
         except Exception as exc:  # noqa: BLE001

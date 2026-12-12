@@ -47,8 +47,15 @@ python scripts\auto_update.py --once --days 3 --publish
 - **Docker:** `docker compose -f deploy/docker/docker-compose.yml up -d --build` (для HTTPS через Caddy: `--profile https` с `DOMAIN` в `deploy/docker/.env`). Задай `BET_TOKEN` в окружении контейнера `web`.
 - **systemd:** юниты в `deploy/systemd/` (`football-analytics.service`, `football-update.service`, `football-update.timer`).
 
-### D. GitHub Actions для Pages
-Готовый шаблон лежит в `deploy/static/.github/workflows/pages.yml`. Чтобы активировать, скопируй его в `.github/workflows/pages.yml` (через веб-интерфейс GitHub или токен со scope `workflow`) и переключи Settings → Pages → Source на **GitHub Actions**.
+### D. GitHub Actions для Pages (уже настроено)
+Живой сайт обновляется автоматически: `.github/workflows/auto-update.yml` каждые 3 часа выполняет
+`sync --all --days 3` → `build-site` → коммит данных в `main` → публикацию `dist/` в ветку `gh-pages`.
+GitHub Pages отдаёт статику из ветки `gh-pages` (Settings → Pages → Source: Deploy from a branch).
+
+Альтернатива — деплой через Actions-артефакт: шаблон лежит в `deploy/static/.github/workflows/pages.yml`;
+для неё нужно переключить Settings → Pages → Source на **GitHub Actions**.
+
+Проверить прогоны: https://github.com/jrslninhoperiera/football-analytics/actions
 
 ---
 
