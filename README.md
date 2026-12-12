@@ -27,7 +27,7 @@ python -m app.cli build-site
 start dist\index.html
 ```
 
-Сайт для друзей и автообновление — см. **[deploy/README.md](deploy/README.md)** (4 варианта: локальная сеть, Netlify, VPS+Docker, GitHub Pages).
+Варианты деплоя и автообновление — см. **[docs/deploy-options.md](docs/deploy-options.md)** (основной путь — GitHub Pages, также есть локальная сеть, Netlify, VPS+Docker). Архитектура модулей — **[docs/architecture.md](docs/architecture.md)**.
 
 ---
 
@@ -134,9 +134,11 @@ app/
   model.py                  матрица счетов, рынки, смесь, метрики
   stats.py                  профили, форма, тренды, таблицы, H2H
   bets.py                   журнал ставок и оценка уровня
-  report.py                 генератор HTML
-  sync.py                   синхронизация из ESPN
-  server.py                 сервер (все лиги + форма ставок)
+  report.py                 сборка payload и генератор HTML
+  templates/dashboard.html  HTML-шаблон дашборда
+  static/dashboard.{css,js} стили и клиентская логика дашборда
+  sync.py                   синхронизация из ESPN (retry + валидация)
+  server.py                 сервер (все лиги + форма ставок с X-Auth-Token)
   cli.py                    командный интерфейс
 scripts/
   auto_update.py            автообновление по расписанию
@@ -144,9 +146,11 @@ scripts/
   verify_dashboard.py       сверка JS-математики с Python и DOM-идентификаторов
   dom_test.js / check_js.js проверки дашборда в Node.js
 docs/
+  architecture.md           архитектура модулей и потоки данных
+  deploy-options.md         варианты деплоя (GitHub Pages, LAN, Docker, Netlify)
   data-quality.md           отчёт о качестве данных ЛЧ
 deploy/
-  README.md                 инструкция по деплою (4 варианта)
+  README.md                 указатель на конфиги деплоя
   docker/                   Dockerfile, docker-compose, Caddyfile
   static/                   netlify.toml, vercel.json, GitHub Actions
   systemd/                  юниты для VPS
@@ -154,8 +158,11 @@ deploy/
 build/leagues/<slug>/model.json   обученные модели
 dist/                       готовый сайт (index.html + <slug>.html)
 bets.csv                    журнал ставок
+pyproject.toml              метаданные проекта, настройки pytest и ruff
 SECURITY.md                 управление токенами и защита сервера
-tests/test_app.py           тесты
+tests/
+  test_suite.py             pytest-набор тестов
+  test_app.py               smoke-скрипт (97 проверок)
 ```
 
 ---
@@ -168,9 +175,11 @@ tests/test_app.py           тесты
 
 ---
 
-## Тесты
+## Тесты и линтер
 
 ```bat
+pytest -q
+ruff check .
 python tests\test_app.py
 ```
 
