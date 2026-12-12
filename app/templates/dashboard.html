@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__LEAGUE_NAME__ — статистика и оценка анализа</title>
+<style>__CSS__</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="logo">⚽ __LEAGUE_SHORT__ <span>Analytics</span></div>
+      <div class="sub">подробная статистика · лёгкие вероятности · твой уровень анализа</div>
+      <div class="liganav">__LEAGUE_NAV__</div>
+    </div>
+    <nav>
+      <button data-tab="overview" class="active">Обзор</button>
+      <button data-tab="matches">Матчи</button>
+      <button data-tab="teams">Команды</button>
+      <button data-tab="predict">Прогноз</button>
+      <button data-tab="bets">Мои ставки</button>
+      <button data-tab="method">Методология</button>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="wrap">
+
+<section id="sec-overview" class="active">
+  <h2>Обзор базы</h2>
+  <div class="grid cards" id="ov-cards"></div>
+  <div class="row" style="margin-top:22px">
+    <div class="col panel"><h3>Последние матчи</h3><div id="ov-recent"></div></div>
+  </div>
+  <div class="row" style="margin-top:18px">
+    <div class="col panel"><h3>Рейтинг Elo — топ-15</h3><div id="ov-elo"></div></div>
+    <div class="col panel"><h3>Таблица</h3><div id="ov-standings"></div></div>
+  </div>
+</section>
+
+<section id="sec-matches">
+  <h2>Матчи</h2>
+  <div class="filters">
+    <select id="f-season"></select>
+    <select id="f-stage"></select>
+    <select id="f-team"></select>
+    <input id="f-search" placeholder="Поиск команды..." style="min-width:220px">
+    <span class="muted small" id="m-count"></span>
+  </div>
+  <div class="panel" id="m-table"></div>
+</section>
+
+<section id="sec-teams">
+  <h2>Команды</h2>
+  <div class="filters">
+    <select id="t-team"></select>
+    <span class="muted small">профиль · форма · тренды · личные встречи</span>
+  </div>
+  <div class="grid cards" id="t-cards"></div>
+  <div class="panel" style="margin-top:16px" id="t-detail"></div>
+  <div class="panel" style="margin-top:16px">
+    <h3>Личные встречи</h3>
+    <div class="filters" style="margin-bottom:10px"><select id="t-opp"></select></div>
+    <div id="t-h2h"></div>
+  </div>
+</section>
+
+<section id="sec-predict">
+  <h2>Прогноз на матч</h2>
+  <div class="panel">
+    <div class="filters">
+      <select id="p-home"></select>
+      <span class="muted">vs</span>
+      <select id="p-away"></select>
+      <label class="small muted"><input type="checkbox" id="p-neutral" style="vertical-align:-2px"> нейтральное поле</label>
+    </div>
+    <div id="p-out"></div>
+  </div>
+</section>
+
+<section id="sec-bets">
+  <h2>Мои ставки и уровень анализа</h2>
+  <div id="bets-body"></div>
+  <div class="panel" style="margin-top:18px">
+    <h3>Добавить ставку</h3>
+    <form id="bet-form" class="filters">
+      <input id="b-date" type="date" required>
+      <input id="b-home" placeholder="Хозяева" required>
+      <input id="b-away" placeholder="Гости" required>
+      <select id="b-market">
+        <option value="1X2">1X2</option>
+        <option value="OU25">Тотал 2.5</option>
+        <option value="OU15">Тотал 1.5</option>
+        <option value="OU35">Тотал 3.5</option>
+        <option value="BTTS">Обе забьют</option>
+        <option value="CS">Точный счёт</option>
+      </select>
+      <input id="b-selection" placeholder="H / D / A (или over/under, yes/no, 2:1)" required style="min-width:210px">
+      <input id="b-odds" type="number" step="0.01" placeholder="Коэф." required style="width:90px">
+      <input id="b-stake" type="number" step="1" placeholder="Сумма" required style="width:100px">
+      <input id="b-prob" type="number" step="1" min="0" max="100" placeholder="Твоя p, %" style="width:110px">
+      <input id="b-note" placeholder="Заметка" style="min-width:160px">
+      <input id="b-token" type="password" placeholder="Токен (если задан)" autocomplete="off" style="width:150px">
+      <button class="btn" type="submit">Добавить</button>
+      <span id="b-msg"></span>
+    </form>
+    <div class="hint small">Форма работает при запущенном локальном сервере: <code>python -m app.cli serve</code>. Без сервера добавление — через CLI.</div>
+  </div>
+</section>
+
+<section id="sec-method">
+  <h2>Методология и ограничения</h2>
+  <div class="panel">
+    <h3>Что внутри</h3>
+    <ul class="small" style="line-height:1.7;color:var(--muted)">
+      <li><b>Данные:</b> 1105 матчей Лиги чемпионов 2019/20–2026/27 (включая текущий сезон), результаты, счёт по таймам, владение, удары, угловые, фолы, карточки.</li>
+      <li><b>Elo:</b> рейтинг обновляется после каждого матча; вес K зависит от стадии (группа 20, финал 34), домашнее преимущество +45, между сезонами рейтинг тянется к среднему.</li>
+      <li><b>Dixon–Coles:</b> атака/защита команд + домашнее преимущество; свежие матчи важнее (затухание 0.002/день), L2-регуляризация, поправка на низкие счета ρ.</li>
+      <li><b>Вероятности:</b> смесь Dixon–Coles (75%) и Elo (25%); вес Elo выбран по честной кросс-валидации.</li>
+      <li><b>Счета:</b> матрица вероятностей всех счетов (0..10) → из неё же тоталы, обе забьют, двойной шанс.</li>
+      <li><b>Мой уровень:</b> журнал ставок → hit-rate, ROI, Brier/LogLoss твоих вероятностей, калибровка, сравнение с моделью.</li>
+    </ul>
+    <h3 style="margin-top:16px">Честная проверка качества (обучение на прошлых сезонах, оценка на следующем)</h3>
+    <div id="method-cv"></div>
+    <h3 style="margin-top:16px">Ограничения</h3>
+    <ul class="small" style="line-height:1.7;color:var(--muted)">
+      <li>xG в источнике отсутствует — статистика ударов используется как косвенный индикатор.</li>
+      <li>Данные не содержат коэффициентов, поэтому сравнение с рынком букмекеров невозможно; модель — ориентир, а не гарантия.</li>
+      <li>Малые выборки (команды с 1–2 матчами) сглаживаются регуляризацией, но остаются менее надёжными.</li>
+    </ul>
+    <div class="warnbox" style="margin-top:14px">18+. Сервис носит информационно-аналитический характер. Ставки связаны с риском потери денег. Никакая модель не гарантирует выигрыш.</div>
+  </div>
+</section>
+
+</div>
+</main>
+<footer><div class="wrap">UCL Analytics · данные: UEFA match API + ESPN · собрано <span id="foot-date"></span></div></footer>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <button class="close" onclick="closeModal()">×</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script>window.__DATA__ = __PAYLOAD__;
+__JS__</script>
+</body>
+</html>
