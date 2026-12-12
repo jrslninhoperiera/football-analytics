@@ -14,6 +14,8 @@ from . import dc as dc_mod
 from . import elo as elo_mod
 
 MAX_GOALS = 10
+DEFAULT_ELO_WEIGHT = 0.75
+DEFAULT_CV_WEIGHTS: tuple[float, ...] = (0.0, 0.25, 0.5, 0.75, 1.0)
 
 
 # ---------------------------------------------------------------- базовые функции
@@ -39,13 +41,16 @@ def score_matrix(lam_h: float, lam_a: float, rho: float, max_goals: int = MAX_GO
     return P / total
 
 
+def outcome_probs(P: np.ndarray) -> np.ndarray:
+    """Возвращает вероятности 1X2 [P(H), P(D), P(A)] из матрицы счетов."""
+    return np.array([float(np.tril(P, -1).sum()), float(np.trace(P)), float(np.triu(P, 1).sum())])
+
+
 def markets_from_matrix(P: np.ndarray) -> dict:
     idx = np.arange(P.shape[0])
     I, J = np.meshgrid(idx, idx, indexing="ij")
 
-    p_home = float(P[I > J].sum())
-    p_draw = float(P[I == J].sum())
-    p_away = float(P[I < J].sum())
+    p_home, p_draw, p_away = (float(x) for x in outcome_probs(P))
     total_goals = I + J
 
     over = {}
@@ -111,19 +116,20 @@ def dc_matrix(model: dict, home: str, away: str, neutral: bool = False,
 
 def blended_matrix(model: dict, elo_ratings: dict, home: str, away: str,
                    neutral: bool = False, elo_weight: float | None = None,
-                   max_goals: int = MAX_GOALS) -> np.ndarray:
+                   max_goals: int = MAX_GOALS,
+                   dc_mat: np.ndarray | None = None) -> np.ndarray:
     """Матрица счетов, смешанная с Elo: исходные вероятности 1X2 смешиваются,
     а клетки матрицы масштабируются так, чтобы рынки остались согласованными."""
-    P = dc_matrix(model, home, away, neutral, max_goals)
+    P = dc_matrix(model, home, away, neutral, max_goals) if dc_mat is None else dc_mat
     n = P.shape[0]
     I, J = np.meshgrid(np.arange(n), np.arange(n), indexing="ij")
-    p_dc = np.array([P[I > J].sum(), P[I == J].sum(), P[I < J].sum()])
+    p_dc = outcome_probs(P)
 
     r_home = elo_ratings.get(home, elo_mod.START_RATING)
     r_away = elo_ratings.get(away, elo_mod.START_RATING)
     p_elo, _ = elo_1x2(r_home, r_away, neutral)
 
-    w = model.get("elo_weight", 0.75) if elo_weight is None else elo_weight
+    w = model.get("elo_weight", DEFAULT_ELO_WEIGHT) if elo_weight is None else elo_weight
     p = w * p_dc + (1.0 - w) * p_elo
     p = p / p.sum()
 
@@ -140,16 +146,16 @@ def predict(model: dict, elo_ratings: dict, home: str, away: str,
             neutral: bool = False, elo_weight: float | None = None,
             max_goals: int = MAX_GOALS) -> dict:
     lam_h, lam_a, note = dc_mod.expected_goals(model, home, away, neutral)
-    P = blended_matrix(model, elo_ratings, home, away, neutral, elo_weight, max_goals)
+    Pdc = score_matrix(lam_h, lam_a, model["rho"], max_goals)
+    P = blended_matrix(model, elo_ratings, home, away, neutral, elo_weight, max_goals, dc_mat=Pdc)
     mk = markets_from_matrix(P)
 
-    Pdc = score_matrix(lam_h, lam_a, model["rho"], max_goals)
-    p_dc = np.array([np.tril(Pdc, -1).sum(), np.trace(Pdc), np.triu(Pdc, 1).sum()])
+    p_dc = outcome_probs(Pdc)
     r_home = elo_ratings.get(home, elo_mod.START_RATING)
     r_away = elo_ratings.get(away, elo_mod.START_RATING)
     p_elo, e_home = elo_1x2(r_home, r_away, neutral)
 
-    w = model.get("elo_weight", 0.75) if elo_weight is None else elo_weight
+    w = model.get("elo_weight", DEFAULT_ELO_WEIGHT) if elo_weight is None else elo_weight
     notes = [n for n in [note] if n]
 
     return {
@@ -209,7 +215,7 @@ def metrics(y: np.ndarray, probs: np.ndarray) -> dict:
 
 
 def cross_validate(df: pd.DataFrame, xi: float = 0.002, reg: float = 1.0,
-                   weights: tuple[float, ...] = (0.0, 0.25, 0.5, 0.75, 1.0),
+                   weights: tuple[float, ...] = DEFAULT_CV_WEIGHTS,
                    max_goals: int = MAX_GOALS) -> dict:
     """Честная проверка по сезонам: обучаемся на всех матчах ДО сезона, оцениваем на сезоне."""
     all_teams = data_mod.teams(df)
@@ -218,18 +224,20 @@ def cross_validate(df: pd.DataFrame, xi: float = 0.002, reg: float = 1.0,
 
     seasons = sorted(df["season"].unique())
     per_season = []
-    eval_rows = {w: [] for w in weights}
-    eval_rows["elo_only"] = []
-    eval_rows["dc_only"] = []
-    eval_rows["uniform"] = []
-    eval_rows["base_rates"] = []
+    weight_rows: dict[float, list] = {float(w): [] for w in weights}
+    baseline_rows: dict[str, list] = {
+        "elo_only": [],
+        "dc_only": [],
+        "uniform": [],
+        "base_rates": [],
+    }
 
     for s in seasons:
         val = df[df["season"] == s]
         if len(val) == 0:
             continue
         season_start = val["date"].min()
-        train = df[(df["date"] < season_start)]
+        train = df[df["date"] < season_start]
         if len(train) < 100:
             continue
         anchor = (season_start - pd.Timedelta(days=1)).to_pydatetime()
@@ -246,44 +254,41 @@ def cross_validate(df: pd.DataFrame, xi: float = 0.002, reg: float = 1.0,
             pre = pre_by_match[row.match_id]
             lam_h, lam_a, _ = dc_mod.expected_goals(model, row.home_team, row.away_team, bool(row.neutral))
             P = score_matrix(lam_h, lam_a, model["rho"], max_goals)
-            p_dc = np.array([np.tril(P, -1).sum(), np.trace(P), np.triu(P, 1).sum()])
+            p_dc = outcome_probs(P)
             p_elo, _ = elo_1x2(pre["pre_home"], pre["pre_away"], bool(row.neutral))
-            rows.append((y, p_dc, p_elo, pre))
+            rows.append((y, p_dc, p_elo))
 
-        for w in weights:
+        for w in weight_rows:
             probs = []
             ys = []
-            for y, p_dc, p_elo, pre in rows:
-                p = w * p_dc + (1 - w) * p_elo
+            for y, p_dc, p_elo in rows:
+                p = w * p_dc + (1.0 - w) * p_elo
                 probs.append(p / p.sum())
                 ys.append(y)
-            eval_rows[w].extend(zip(ys, probs))
+            weight_rows[w].extend(zip(ys, probs))
             m = metrics(np.array(ys), np.array(probs))
             per_season.append({"season": s, "weight": w, **m})
 
         ys = [r[0] for r in rows]
-        eval_rows["dc_only"].extend([(y, r[1]) for y, r in zip(ys, rows)])
-        eval_rows["elo_only"].extend([(y, r[2]) for y, r in zip(ys, rows)])
-        eval_rows["uniform"].extend([(y, np.array([1 / 3, 1 / 3, 1 / 3])) for y in ys])
-        eval_rows["base_rates"].extend([(y, base.copy()) for y in ys])
+        baseline_rows["dc_only"].extend([(y, r[1]) for y, r in zip(ys, rows)])
+        baseline_rows["elo_only"].extend([(y, r[2]) for y, r in zip(ys, rows)])
+        baseline_rows["uniform"].extend([(y, np.array([1 / 3, 1 / 3, 1 / 3])) for y in ys])
+        baseline_rows["base_rates"].extend([(y, base.copy()) for y in ys])
 
-    summary = {}
-    for name, rows in eval_rows.items():
+    summary: dict[str, dict] = {}
+    weight_summary: dict[float, dict] = {}
+    for w, rows in weight_rows.items():
         if not rows:
             continue
-        ys = np.array([r[0] for r in rows])
-        probs = np.array([r[1] for r in rows])
-        summary[str(name)] = metrics(ys, probs)
-
-    best_w = None
-    numeric = {}
-    for k, v in summary.items():
-        try:
-            numeric[float(k)] = v
-        except (TypeError, ValueError):
+        m = metrics(np.array([r[0] for r in rows]), np.array([r[1] for r in rows]))
+        weight_summary[w] = m
+        summary[str(w)] = m
+    for name, rows in baseline_rows.items():
+        if not rows:
             continue
-    if numeric:
-        best_w = min(numeric, key=lambda w: numeric[w]["logloss"])
+        summary[name] = metrics(np.array([r[0] for r in rows]), np.array([r[1] for r in rows]))
+
+    best_w = min(weight_summary, key=lambda w: weight_summary[w]["logloss"]) if weight_summary else None
 
     return {
         "per_season": per_season,
@@ -300,16 +305,16 @@ def fit_all(df: pd.DataFrame, xi: float = 0.002, reg: float = 1.0,
     teams = data_mod.teams(df)
     model = dc_mod.fit(df, teams, xi=xi, reg=reg, anchor=df["date"].max().to_pydatetime())
     elo = elo_mod.compute_elo(df)
-    model["elo_weight"] = float(elo_weight if elo_weight is not None else 0.75)
+    model["elo_weight"] = float(elo_weight if elo_weight is not None else DEFAULT_ELO_WEIGHT)
     return model, elo
 
 
 def build_pipeline(df: pd.DataFrame, xi: float = 0.002, reg: float = 1.0,
-                   weights: tuple[float, ...] = (0.5, 0.75, 1.0),
+                   weights: tuple[float, ...] = DEFAULT_CV_WEIGHTS,
                    do_cv: bool = True) -> tuple[dict, dict, dict | None]:
     """Полный цикл: честная кросс-валидация → выбор веса Elo → финальное обучение."""
     cv = None
-    weight = 0.75
+    weight = DEFAULT_ELO_WEIGHT
     if do_cv:
         cv = cross_validate(df, xi=xi, reg=reg, weights=weights)
         if cv.get("best_elo_weight") is not None:
@@ -334,5 +339,4 @@ def save_model(model: dict, elo: dict, path: str = data_mod.MODEL_JSON,
 
 def load_model(path: str = data_mod.MODEL_JSON) -> dict:
     with open(path, "r", encoding="utf-8") as f:
-        payload = json.load(f)
-    return payload
+        return json.load(f)

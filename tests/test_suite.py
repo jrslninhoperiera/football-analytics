@@ -178,3 +178,27 @@ def test_h2h_and_standings_smoke(ucl_df):
     assert h1["n"] == h2["n"]
     assert h1["wins_a"] == h2["wins_b"]
     assert np.isfinite(h1["avg_total"])
+
+
+def test_validate_matches_detects_anomalies():
+    import pandas as pd
+
+    bad_df = pd.DataFrame([
+        {
+            "date": "2026-12-01", "home_team": "Arsenal", "away_team": "New FC",
+            "score_home": 1, "score_away": 0, "ht_score_home": 2, "ht_score_away": 0,
+            "shots_home": 5, "shots_on_target_home": 6, "shots_away": 3, "shots_on_target_away": 1,
+        },
+        {
+            "date": "2026-12-01", "home_team": "Arsenal", "away_team": "New FC",
+            "score_home": 1, "score_away": 0, "ht_score_home": 1, "ht_score_away": 0,
+            "shots_home": 5, "shots_on_target_home": 2, "shots_away": 3, "shots_on_target_away": 1,
+        },
+    ])
+    warns = sync.validate_matches(bad_df, known_teams={"Arsenal"})
+    text = " | ".join(warns)
+    assert "дубли" in text
+    assert "ht > ft" in text
+    assert "shots_on_target > shots" in text
+    assert "New FC" in text
+

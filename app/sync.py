@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import random
 import time
 import urllib.error
 import urllib.request
@@ -26,6 +27,9 @@ log = logging.getLogger(__name__)
 ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports/soccer"
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) UCLAnalytics/1.0"
 REQUEST_PAUSE = 0.25
+RETRY_ATTEMPTS = 3
+RETRY_BASE_DELAY = 1.0
+MAX_REQUESTS_DEFAULT = 500
 
 STAT_MAP = {
     "possessionPct": "possession",
@@ -38,10 +42,27 @@ STAT_MAP = {
 }
 
 
-def _get_json(url: str, timeout: int = 25) -> dict:
+def _get_json(url: str, timeout: int = 25, retries: int = RETRY_ATTEMPTS) -> dict:
+    """GET JSON с повторными попытками (экспоненциальный backoff 1/2/4 c + jitter)."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+    last_exc: Exception | None = None
+    for attempt in range(retries):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            if exc.code in (400, 401, 403, 404):
+                raise
+            last_exc = exc
+            log.warning("HTTP %s от ESPN (%s), попытка %d/%d", exc.code, url, attempt + 1, retries)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            log.warning("Сетевая ошибка ESPN (%s): %s, попытка %d/%d", url, exc, attempt + 1, retries)
+        if attempt + 1 < retries:
+            delay = RETRY_BASE_DELAY * (2 ** attempt) + random.uniform(0.0, 0.3)
+            time.sleep(delay)
+    assert last_exc is not None
+    raise last_exc
 
 
 def fetch_day(espn_slug: str, day: str) -> list[dict]:
@@ -54,8 +75,7 @@ def fetch_day(espn_slug: str, day: str) -> list[dict]:
         if exc.code == 404:
             return []
         raise
-    events = payload.get("events", [])
-    return events
+    return payload.get("events", [])
 
 
 def fetch_summary(espn_slug: str, event_id: str) -> dict:
@@ -175,9 +195,63 @@ def _parse_event(espn_slug: str, event: dict, summary: dict, aliases: dict,
     return row
 
 
+def validate_matches(df: pd.DataFrame, known_teams: set[str] | None = None) -> list[str]:
+    """Проверяет качество данных после синхронизации: дубли, ht<=ft, sot<=shots, новые команды."""
+    warnings: list[str] = []
+    if df.empty:
+        return warnings
+
+    seen: set[tuple[str, str, str]] = set()
+    dup_count = 0
+    ht_bad = 0
+    sot_bad = 0
+    new_teams: set[str] = set()
+
+    for r in df.itertuples(index=False):
+        d = str(getattr(r, "date", ""))[:10]
+        h = str(getattr(r, "home_team", ""))
+        a = str(getattr(r, "away_team", ""))
+        key = leagues_mod.dedupe_key(d, h, a)
+        if key in seen:
+            dup_count += 1
+        seen.add(key)
+
+        if known_teams is not None:
+            for t in (h, a):
+                if t and t not in known_teams:
+                    new_teams.add(t)
+
+        sh = _int_or_none(getattr(r, "score_home", None))
+        sa = _int_or_none(getattr(r, "score_away", None))
+        hth = _int_or_none(getattr(r, "ht_score_home", None))
+        hta = _int_or_none(getattr(r, "ht_score_away", None))
+        if (sh is not None and hth is not None and hth > sh) or (sa is not None and hta is not None and hta > sa):
+            ht_bad += 1
+
+        shots_h = _int_or_none(getattr(r, "shots_home", None))
+        sot_h = _int_or_none(getattr(r, "shots_on_target_home", None))
+        shots_a = _int_or_none(getattr(r, "shots_away", None))
+        sot_a = _int_or_none(getattr(r, "shots_on_target_away", None))
+        if (shots_h is not None and sot_h is not None and sot_h > shots_h) or (
+            shots_a is not None and sot_a is not None and sot_a > shots_a
+        ):
+            sot_bad += 1
+
+    if dup_count:
+        warnings.append(f"Найдены возможные дубли матчей: {dup_count} (запусти `python -m app.cli dedupe`)")
+    if ht_bad:
+        warnings.append(f"Аномалия счёта (ht > ft) в {ht_bad} матчах")
+    if sot_bad:
+        warnings.append(f"Аномалия ударов (shots_on_target > shots) в {sot_bad} матчах")
+    if new_teams:
+        warnings.append(f"Новые команды ({len(new_teams)}): {', '.join(sorted(new_teams)[:10])}")
+    return warnings
+
+
 def sync_league(slug: str, days: int = 7, with_stats: bool = True, dry_run: bool = False,
                 stage: str | None = None, verbose: bool = True,
-                start: str | None = None, end: str | None = None) -> dict:
+                start: str | None = None, end: str | None = None,
+                max_requests: int = MAX_REQUESTS_DEFAULT) -> dict:
     """Докачивает матчи лиги за период и дописывает их в CSV.
 
     По умолчанию — последние `days` дней. Можно задать период явно:
@@ -201,7 +275,9 @@ def sync_league(slug: str, days: int = 7, with_stats: bool = True, dry_run: bool
     except Exception as exc:
         log.warning("Ошибка чтения %s (%s) — начинаю с пустой таблицы", path, exc)
         existing = pd.DataFrame(columns=leagues_mod.MATCH_COLUMNS)
+
     known_teams: list[str] = []
+    cmap: dict[str, str] = {}
     existing_keys = set()
     if not existing.empty and "date" in existing.columns:
         existing["date"] = existing["date"].astype(str).str[:10]
@@ -213,23 +289,33 @@ def sync_league(slug: str, days: int = 7, with_stats: bool = True, dry_run: bool
         }
 
     today = date.today()
-    if start:
-        start_d = datetime.strptime(start[:10], "%Y-%m-%d").date()
-    else:
-        start_d = today - timedelta(days=max(days, 1) - 1)
+    start_d = datetime.strptime(start[:10], "%Y-%m-%d").date() if start else today - timedelta(days=max(days, 1) - 1)
     end_d = datetime.strptime(end[:10], "%Y-%m-%d").date() if end else today
+
     scanned_days = 0
     seen_events = 0
+    requests_made = 0
     added_rows: list[dict] = []
     skipped_completed = 0
 
     day = start_d
     while day <= end_d:
+        if requests_made >= max_requests:
+            log.warning("[%s] достигнут лимит запросов (%d) — синхронизация прервана", slug, max_requests)
+            break
+        requests_made += 1
         events = fetch_day(espn_slug, day.strftime("%Y-%m-%d"))
         scanned_days += 1
         for event in events:
             seen_events += 1
-            summary = fetch_summary(espn_slug, event.get("id", "")) if with_stats else {}
+            if with_stats:
+                if requests_made >= max_requests:
+                    log.warning("[%s] достигнут лимит запросов (%d) при загрузке summary", slug, max_requests)
+                    break
+                requests_made += 1
+                summary = fetch_summary(espn_slug, event.get("id", ""))
+            else:
+                summary = {}
             row = _parse_event(espn_slug, event, summary, aliases, stage, known_teams)
             if row is None:
                 continue
@@ -248,11 +334,15 @@ def sync_league(slug: str, days: int = 7, with_stats: bool = True, dry_run: bool
             time.sleep(REQUEST_PAUSE)
         day += timedelta(days=1)
 
-    if added_rows and not dry_run:
+    warnings: list[str] = []
+    if added_rows:
         new_df = pd.DataFrame(added_rows, columns=leagues_mod.MATCH_COLUMNS)
-        combined = pd.concat([existing, new_df], ignore_index=True)
-        combined = combined[leagues_mod.MATCH_COLUMNS]
-        combined.to_csv(path, index=False, encoding="utf-8")
+        combined = pd.concat([existing, new_df], ignore_index=True)[leagues_mod.MATCH_COLUMNS]
+        warnings = validate_matches(combined, known_teams=set(known_teams) if known_teams else None)
+        for w_msg in warnings:
+            log.warning("[%s] %s", slug, w_msg)
+        if not dry_run:
+            combined.to_csv(path, index=False, encoding="utf-8")
 
     result = {
         "league": slug,
@@ -261,8 +351,10 @@ def sync_league(slug: str, days: int = 7, with_stats: bool = True, dry_run: bool
         "period": f"{start_d.isoformat()}..{end_d.isoformat()}",
         "scanned_days": scanned_days,
         "events_seen": seen_events,
+        "requests": requests_made,
         "already_have": skipped_completed,
         "added": len(added_rows),
+        "warnings": warnings,
         "dry_run": dry_run,
         "path": path,
         "rows": added_rows,
@@ -271,6 +363,8 @@ def sync_league(slug: str, days: int = 7, with_stats: bool = True, dry_run: bool
         print(f"[{slug}] дней: {scanned_days}, событий: {seen_events}, "
               f"уже было: {skipped_completed}, новых: {len(added_rows)}"
               + (" (dry-run, не записано)" if dry_run else ""))
+        for w_msg in warnings:
+            print(f"  ! {w_msg}")
     return result
 
 
@@ -284,6 +378,7 @@ def sync_all(days: int = 7, with_stats: bool = True, dry_run: bool = False) -> l
             print(f"[{lg['slug']}] ошибка: {exc}")
             results.append({"league": lg["slug"], "error": str(exc)})
     return results
+
 
 def dedupe_csv(slug: str, verbose: bool = True) -> int:
     """Удаляет дубли матчей с учётом разных написаний команд. Возвращает число удалённых."""
