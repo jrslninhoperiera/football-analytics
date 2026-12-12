@@ -1,7 +1,6 @@
 # FAnalytics — статистика, вероятности и оценка твоего уровня
 
-
-**Живой сайт:** https://jrslninhoperiera.github.io/football-analytics/ — GitHub Pages, ветка gh-pages. Обновляется автоматически при публикации (python scripts/publish_pages.py).
+**Живой сайт:** https://jrslninhoperiera.github.io/football-analytics/ — GitHub Pages, ветка `gh-pages`. Обновляется при публикации (`python scripts/publish_pages.py`).
 
 Личный инструмент для тебя и друзей: **подробная статистика** матчей + **немного вероятности** (ориентир) + **журнал ставок с оценкой твоего уровня анализа**. Поддерживает несколько лиг, автообновление из открытого API ESPN и готов к деплою.
 
@@ -9,14 +8,14 @@
 
 ## Публикация на GitHub Pages
 
-Репозиторий: https://github.com/jrslninhoperiera/football-analytics (ветка main — код, ветка gh-pages — собранный сайт).
+Репозиторий: https://github.com/jrslninhoperiera/football-analytics (ветка `main` — код, ветка `gh-pages` — собранный сайт).
 
-`at
-python scripts\publish_pages.py              :: собрать сайт и опубликовать
-python scripts\auto_update.py --once --days 3 --publish   :: обновить данные и опубликовать
-`
+```bat
+python scripts\publish_pages.py                          :: собрать сайт и опубликовать
+python scripts\auto_update.py --once --days 3 --publish  :: обновить данные и опубликовать
+```
 
-Токен берётся из файла .gh_token.tmp (gitignored) или переменной GH_TOKEN.
+Токен берётся **только** из переменной окружения `GH_TOKEN` (или `GITHUB_TOKEN`). Как выпустить токен и безопасно настроить публикацию — см. **[SECURITY.md](SECURITY.md)**.
 
 ## Быстрый старт (2 минуты)
 
@@ -42,23 +41,24 @@ start dist\index.html
 - **Мои ставки** — журнал, hit-rate, ROI, калибровка, сравнение с моделью.
 - **Методология** — как считаем + честные метрики качества.
 
-Сверху — **переключатель лиг** (ЛЧ, АПЛ и т.д.).
+Сверху — **переключатель лиг** (ЛЧ, АПЛ, Ла Лига и т.д.).
 
 ### Лиги
 Реестр: `data/leagues.json`. Предустановлены: ЛЧ, АПЛ, Ла Лига, Серия А, Бундеслига, Лига 1.
 Матчи лиги: `data/leagues/<slug>/matches.csv`, модель: `build/leagues/<slug>/model.json`, страница: `dist/<slug>.html`.
 
 ```bat
-python -m app.cli leagues                          :: что есть в проекте
-python -m app.cli sync --league epl --days 7       :: докачать матчи АПЛ
-python -m app.cli sync --league epl --from 2025-08-01 --to 2026-06-01   :: история
-python -m app.cli sync --all --days 3 --build      :: все лиги + пересборка
+python -m app.cli leagues                                             :: что есть в проекте
+python -m app.cli sync --league epl --days 7                          :: докачать матчи АПЛ
+python -m app.cli sync --league epl --from 2025-08-01 --to 2026-06-01 :: история
+python -m app.cli sync --all --days 3 --build                         :: все лиги + пересборка
 ```
 
 ### Автообновление
 ```bat
-python scripts/auto_update.py --interval 1800 --days 3    :: каждые 30 мин
-python scripts/auto_update.py --once --days 3             :: один прогон (cron/Планировщик)
+python scripts/auto_update.py --interval 1800 --days 3                :: каждые 30 мин
+python scripts/auto_update.py --once --days 3                         :: один прогон (cron/Планировщик)
+python scripts/auto_update.py --once --days 3 --publish               :: прогон + публикация в gh-pages
 ```
 Скрипт докачивает матчи из ESPN, пересобирает модели и страницы в `dist/`, пишет лог в `logs/auto_update.log`.
 
@@ -71,7 +71,7 @@ python scripts/auto_update.py --once --days 3             :: один прого
 | `python -m app.cli build-site` | собрать все лиги в `dist/` |
 | `python -m app.cli build --league ucl` | обучить модель лиги (с кросс-валидацией) |
 | `python -m app.cli sync --league X --days N [--build]` | докачать матчи из ESPN |
-| `python -m app.cli serve --host 0.0.0.0 --port 8765` | сервер: страницы всех лиг + форма ставок |
+| `python -m app.cli serve --host 0.0.0.0 --port 8765 --token SECRET` | сервер: страницы всех лиг + форма ставок |
 | `python -m app.cli predict "Real Madrid" "Bayern Munich"` | прогноз на матч |
 | `python -m app.cli stats "Arsenal"` | профиль команды |
 | `python -m app.cli compare A B` / `h2h A B` | сравнение / личные встречи |
@@ -79,9 +79,11 @@ python scripts/auto_update.py --once --days 3             :: один прого
 | `python -m app.cli table --season 2025/26` | таблицы сезона |
 | `python -m app.cli ratings --top 20` | рейтинги Elo + атака/защита |
 | `python -m app.cli bet add ...` / `bet list` / `level` | журнал ставок и оценка уровня |
-| `python -m app.cli match add ... --rebuild` | добавить матч вручную |
+| `python -m app.cli match ... --rebuild` | добавить матч вручную |
 
 Все команды понимают `--league <slug>` (по умолчанию — лига из `data/leagues.json` → `default`).
+
+> **Безопасность:** при запуске `serve` на `0.0.0.0` (локальная сеть или VPS) задавай `--token` или переменную окружения `BET_TOKEN`, иначе добавлять ставки через `POST /api/bet` сможет любой пользователь с доступом к порту. Подробнее: [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -138,7 +140,11 @@ app/
   cli.py                    командный интерфейс
 scripts/
   auto_update.py            автообновление по расписанию
-  ...                       вспомогательные скрипты
+  publish_pages.py          публикация dist/ в ветку gh-pages
+  verify_dashboard.py       сверка JS-математики с Python и DOM-идентификаторов
+  dom_test.js / check_js.js проверки дашборда в Node.js
+docs/
+  data-quality.md           отчёт о качестве данных ЛЧ
 deploy/
   README.md                 инструкция по деплою (4 варианта)
   docker/                   Dockerfile, docker-compose, Caddyfile
@@ -148,6 +154,7 @@ deploy/
 build/leagues/<slug>/model.json   обученные модели
 dist/                       готовый сайт (index.html + <slug>.html)
 bets.csv                    журнал ставок
+SECURITY.md                 управление токенами и защита сервера
 tests/test_app.py           тесты
 ```
 
@@ -157,7 +164,7 @@ tests/test_app.py           тесты
 
 - ЛЧ: 1105 матчей 2019/20–2026/27 (результаты, счёт по таймам, стадион, владение, удары, угловые, фолы, карточки).
 - Источники: UEFA match API (ЛЧ), ESPN API (статистика и синхронизация). xG в источниках нет — его роль косвенно играют удары.
-- Отчёт о качестве данных: `ucl_data_report.md`; сырые данные: `data/espn_parsed/`.
+- Отчёт о качестве данных: [docs/data-quality.md](docs/data-quality.md); данные лиг: `data/leagues/<slug>/matches.csv`.
 
 ---
 

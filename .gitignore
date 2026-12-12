@@ -2,29 +2,29 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 .venv/
 venv/
 
 # Сгенерированные артефакты
 build/
+build/publish_tmp/
 dist/
 logs/
+*.log
 screenshots/
-tools/
-
-# Большие сырые данные сессии сбора
-data/raw/
 
 # Окружение и секреты
 .env
 *.local
+.gh_token
+.gh_token.tmp
+.gh-config/
+
+# Локальные заметки сессий
+PROMPT_*.md
 
 # Системное
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# ��������� ������/�������
-.gh_token.tmp
-.gh-config/
-
